@@ -51,6 +51,14 @@ it("keeps the other Shift held when the released side is pressed again", () => {
     expect(result.current).toBe(false);
 });
 
+it.each(["Shift", "Control", "Alt", "Meta"])("releases %s when the browser omits the side on keyup", (key) => {
+    const { result } = renderHook(() => useKeyPress(key));
+    fireEvent.keyDown(window, { key, location: KeyboardEvent.DOM_KEY_LOCATION_LEFT });
+    expect(result.current).toBe(true);
+    fireEvent.keyUp(window, { key, location: KeyboardEvent.DOM_KEY_LOCATION_STANDARD });
+    expect(result.current).toBe(false);
+});
+
 it("uses the key location when neither Shift has a code", () => {
     const { result } = renderHook(() => useKeyPress("Shift"));
     fireEvent.keyDown(window, { key: "Shift", location: 1 });

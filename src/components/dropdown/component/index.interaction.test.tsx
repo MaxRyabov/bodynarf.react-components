@@ -21,7 +21,7 @@ const optionNames = (): Array<string | null> => screen.getAllByRole("option").ma
 /** Opens the list and replaces the text of the field with the typed one in one edit, as a user does instead of appending */
 const openAndType = async (user: ReturnType<typeof userEvent.setup>, text: string): Promise<void> => {
     await user.click(field());
-    field().select();
+    await user.keyboard("{Control>}a{/Control}");
     await user.keyboard(text);
 };
 

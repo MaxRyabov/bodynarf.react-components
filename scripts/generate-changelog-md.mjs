@@ -54,8 +54,8 @@ check(versions.length > 0, "versions must contain at least one release");
 const types = data.types.map(({ type, title, description }) => {
     check(typeof type === "string" && /^\w+$/.test(type), `the reference of the types: "${type}" is not a name`);
     check(isSingleLine(title), `the title of type "${type}" must be a nonempty single line`);
-    check(typeof description === "string" && description.trim() !== "", `the type "${type}" of the reference has no description`);
-    return { type, title: title.trim(), description };
+    check(isSingleLine(description), `the description of type "${type}" must be a nonempty single line`);
+    return { type, title: title.trim(), description: description.trim() };
 });
 check(new Set(types.map(({ type }) => type)).size === types.length, "the reference of the types names one type twice");
 
@@ -63,10 +63,12 @@ check(new Set(types.map(({ title }) => title)).size === types.length, "duplicate
 
 const sectionTitles = new Map(types.map(({ type, title }) => [type, title]));
 
+const allowedTypes = [...sectionTitles.keys()].join(", ");
+
 const checkChange = ({ component, tag, type, description, breaking, breakingDescription }) => {
     check(isSingleLine(component), "the component name must be a nonempty single line");
     check(tag === undefined || isSingleLine(tag), `"${component}": the tag must be a nonempty single line`);
-    check(sectionTitles.has(type), `"${component}": the type "${type}" is not one of ${[...sectionTitles.keys()].join(", ")}`);
+    check(sectionTitles.has(type), `"${component}": the type "${type}" is not one of ${allowedTypes}`);
     check(typeof description === "string" && description.trim() !== "", `"${component}": the description is empty`);
     check(breaking === undefined || typeof breaking === "boolean", `"${component}": "breaking" must be a boolean`);
     check(!breaking || typeof breakingDescription === "string", `"${component}": a breaking change without "breakingDescription"`);

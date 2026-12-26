@@ -36,12 +36,6 @@ const settle = (): Promise<void> =>
         await Promise.resolve();
     });
 
-/** The fake clock also moves with the real time: Testing Library drains its wrappers through a timer it cannot advance itself */
-const setupTimedUser = (): ReturnType<typeof userEvent.setup> => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-};
-
 afterEach(() => {
     cleanup();
     vi.useRealTimers();
@@ -67,6 +61,80 @@ describe("AutoComplete (interaction)", () => {
         fireEvent.focus(input);
         fireEvent.mouseDown(screen.getByRole("option"));
         expect(onSelect).toHaveBeenCalledWith(items[2]);
+    });
+
+    it("accepts a later paste of the composed text after a controlled replacement", async () => {
+        const onValueChange = vi.fn();
+        const control = (value: string) => <AutoComplete value={value} onValueChange={onValueChange} />;
+        const { rerender } = render(control(""));
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        fireEvent.compositionStart(input);
+        fireEvent.compositionEnd(input, { target: { value: "文" } });
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith("文");
+        rerender(control("文"));
+        rerender(control("other"));
+        await settle();
+        fireEvent.input(input, { inputType: "insertFromPaste", target: { value: "文" } });
+        expect(onValueChange).toHaveBeenCalledTimes(2);
+        expect(onValueChange).toHaveBeenLastCalledWith("文");
+    });
+
+    it("restores the open list on IME cancellation without a second search", async () => {
+        const onSearch = vi.fn(() => items);
+        render(<AutoComplete defaultValue="Al" onSearch={onSearch} />);
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        await settle();
+        expect(options()).toContain("Alpha");
+        fireEvent.compositionStart(input);
+        expect(screen.queryByRole("listbox")).toBeNull();
+        fireEvent.compositionEnd(input);
+        expect(options()).toContain("Alpha");
+        expect(onSearch).toHaveBeenCalledTimes(1);
+    });
+
+    it("reuses an empty result until the search source changes", async () => {
+        const user = userEvent.setup();
+        const onSearch = vi.fn(() => [] as AutoCompleteItem[]);
+        const control = (searchKey: number) => <AutoComplete searchKey={searchKey} defaultValue="xyz" onSearch={onSearch} />;
+        const { rerender } = render(control(1));
+        const input = screen.getByRole("combobox");
+        await user.click(input);
+        expect(screen.getByRole("status").textContent).toBe("No results");
+        await user.tab();
+        await user.click(input);
+        expect(screen.getByRole("status").textContent).toBe("No results");
+        expect(onSearch).toHaveBeenCalledTimes(1);
+        rerender(control(2));
+        await user.click(input);
+        expect(onSearch).toHaveBeenCalledTimes(2);
+    });
+
+    it("returns focus to the input after keyboard clearing without searching the old label", async () => {
+        const user = userEvent.setup();
+        const onSearch = vi.fn(() => items);
+        render(<AutoComplete clearable onSearch={onSearch} defaultValue="Al" />);
+        const input = screen.getByRole("combobox");
+        await user.click(input);
+        await user.click(screen.getByRole("option", { name: "Alpha" }));
+        await user.tab();
+        expect(document.activeElement).toBe(screen.getByRole("button", { name: "Clear" }));
+        await user.keyboard("{Enter}");
+        expect(fieldValue()).toBe("");
+        expect(document.activeElement).toBe(input);
+        expect(onSearch).toHaveBeenCalledTimes(1);
+        await user.keyboard("b");
+        expect(fieldValue()).toBe("b");
+    });
+
+    it("skips remote searches on readonly focus and click", async () => {
+        const user = userEvent.setup();
+        const onSearch = vi.fn(() => items);
+        render(<AutoComplete readonly defaultValue="Al" onSearch={onSearch} />);
+        await user.click(screen.getByRole("combobox"));
+        await user.tab();
+        expect(onSearch).not.toHaveBeenCalled();
     });
 
     it("leaves a readonly prefix untouched when tabbing through the field", async () => {
@@ -374,6 +442,7 @@ describe("AutoComplete (interaction)", () => {
     });
 
     it("keeps the final composition text after blur without starting a search", async () => {
+        vi.useFakeTimers();
         const onSearch = vi.fn(() => items);
         const onValueChange = vi.fn();
         render(<AutoComplete onSearch={onSearch} onValueChange={onValueChange} debounce={0} />);
@@ -382,7 +451,7 @@ describe("AutoComplete (interaction)", () => {
         fireEvent.compositionStart(input);
         act(() => input.blur());
         fireEvent.compositionEnd(input, { target: { value: "文" } });
-        await settle();
+        await advance(0);
         expect(onValueChange).toHaveBeenCalledExactlyOnceWith("文");
         expect(fieldValue()).toBe("文");
         expect(onSearch).not.toHaveBeenCalled();
@@ -444,7 +513,7 @@ describe("AutoComplete (interaction)", () => {
     });
 
     it("ignores a late response to the text that is no longer in the field", async () => {
-        const user = setupTimedUser();
+        vi.useFakeTimers();
         /** Resolvers of the started searches, by query */
         const pending = new Map<string, (results: AutoCompleteItem[]) => void>();
         const onSearch = vi.fn(
@@ -455,11 +524,11 @@ describe("AutoComplete (interaction)", () => {
         );
         render(<AutoComplete onSearch={onSearch} />);
 
-        await user.type(screen.getByRole("combobox"), "b");
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "b" } });
         await advance(300);
         expect(onSearch).toHaveBeenCalledExactlyOnceWith("b");
 
-        await user.type(screen.getByRole("combobox"), "e");
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "be" } });
         await advance(300);
         expect(onSearch).toHaveBeenLastCalledWith("be");
 
@@ -478,23 +547,19 @@ describe("AutoComplete (interaction)", () => {
     });
 
     it("keeps the list closed when a response comes after the field is cleared", async () => {
-        const user = setupTimedUser();
-        let resolveSearch: ((results: AutoCompleteItem[]) => void) | undefined;
-        const onSearch = vi.fn(
-            (): Promise<AutoCompleteItem[]> =>
-                new Promise<AutoCompleteItem[]>((resolve) => {
-                    resolveSearch = resolve;
-                })
-        );
+        vi.useFakeTimers();
+        const { promise, resolve } = Promise.withResolvers<AutoCompleteItem[]>();
+        const onSearch = vi.fn(() => promise);
         render(<AutoComplete onSearch={onSearch} />);
 
-        await user.type(screen.getByRole("combobox"), "be");
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "be" } });
         await advance(300);
         expect(onSearch).toHaveBeenCalledExactlyOnceWith("be");
 
-        await user.clear(screen.getByRole("combobox"));
-
-        resolveSearch?.(items);
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "" } });
+        await advance(300);
+        expect(onSearch).toHaveBeenCalledExactlyOnceWith("be");
+        resolve(items);
         await settle();
 
         expect(screen.queryByRole("listbox")).toBeNull();
@@ -502,12 +567,12 @@ describe("AutoComplete (interaction)", () => {
     });
 
     it("keeps the list closed after Escape when the parent re-renders with new items and onSearch", async () => {
-        const user = setupTimedUser();
+        const user = userEvent.setup();
         const onSearch = (): AutoCompleteItem[] => items;
-        const { rerender } = render(<AutoComplete items={items} onSearch={onSearch} />);
+        const { rerender } = render(<AutoComplete debounce={0} items={items} onSearch={onSearch} />);
 
         await user.type(screen.getByRole("combobox"), "be");
-        await advance(300);
+        await screen.findByRole("listbox");
         expect(options()).toEqual(["Alpha", "Alps", "Beta"]);
 
         await user.keyboard("{Escape}");
@@ -520,11 +585,11 @@ describe("AutoComplete (interaction)", () => {
     });
 
     it("keeps the list closed after a selection when the parent re-renders with new items and onSearch", async () => {
-        const user = setupTimedUser();
-        const { rerender } = render(<AutoComplete items={items} />);
+        const user = userEvent.setup();
+        const { rerender } = render(<AutoComplete debounce={0} items={items} />);
 
         await user.type(screen.getByRole("combobox"), "al");
-        await advance(300);
+        await screen.findByRole("listbox");
         expect(options()).toEqual(["Alpha", "Alps"]);
 
         await user.click(screen.getByRole("option", { name: "Alps" }));
@@ -539,12 +604,12 @@ describe("AutoComplete (interaction)", () => {
     });
 
     it("moves the active option with ArrowDown and ArrowUp and keeps it inside the list", async () => {
-        const user = setupTimedUser();
-        render(<AutoComplete items={items} />);
+        const user = userEvent.setup();
+        render(<AutoComplete debounce={0} items={items} />);
 
         await user.type(screen.getByRole("combobox"), "al");
-        await advance(300);
-        expect(screen.queryAllByRole("option", { selected: true })).toEqual([]);
+        await screen.findByRole("listbox");
+        expect(selectedOptions()).toEqual([]);
 
         await user.keyboard("{ArrowDown}");
         expect(selectedOptions()).toEqual(["Alpha"]);
@@ -562,16 +627,16 @@ describe("AutoComplete (interaction)", () => {
 
         // The start of the list: the field is active again, no option
         await user.keyboard("{ArrowUp}");
-        expect(screen.queryAllByRole("option", { selected: true })).toEqual([]);
+        expect(selectedOptions()).toEqual([]);
         expect(activeOptionId()).toBeNull();
     });
 
     it("puts the active option on the first and the last option with Home and End", async () => {
-        const user = setupTimedUser();
-        render(<AutoComplete items={items} />);
+        const user = userEvent.setup();
+        render(<AutoComplete debounce={0} items={items} />);
 
         await user.type(screen.getByRole("combobox"), "al");
-        await advance(300);
+        await screen.findByRole("listbox");
 
         await user.keyboard("{End}");
         expect(selectedOptions()).toEqual(["Alps"]);
@@ -581,12 +646,12 @@ describe("AutoComplete (interaction)", () => {
     });
 
     it("selects the active option with Enter", async () => {
-        const user = setupTimedUser();
+        const user = userEvent.setup();
         const onSelect = vi.fn();
-        render(<AutoComplete items={items} onSelect={onSelect} />);
+        render(<AutoComplete debounce={0} items={items} onSelect={onSelect} />);
 
         await user.type(screen.getByRole("combobox"), "al");
-        await advance(300);
+        await screen.findByRole("listbox");
 
         await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
 
@@ -596,12 +661,12 @@ describe("AutoComplete (interaction)", () => {
     });
 
     it("closes the list with Escape and keeps the typed text", async () => {
-        const user = setupTimedUser();
+        const user = userEvent.setup();
         const onSelect = vi.fn();
-        render(<AutoComplete items={items} onSelect={onSelect} />);
+        render(<AutoComplete debounce={0} items={items} onSelect={onSelect} />);
 
         await user.type(screen.getByRole("combobox"), "al");
-        await advance(300);
+        await screen.findByRole("listbox");
         expect(options()).toEqual(["Alpha", "Alps"]);
 
         await user.keyboard("{Escape}");
@@ -611,89 +676,89 @@ describe("AutoComplete (interaction)", () => {
         expect(screen.getByRole("combobox").getAttribute("aria-expanded")).toBe("false");
         expect(onSelect).not.toHaveBeenCalled();
     });
-    for (const failure of ["throw", "reject"]) {
-        it(`drops options immediately and handles search failure (${failure})`, async () => {
-            vi.useFakeTimers();
-            const select = vi.fn();
-            const search = (query: string) => {
-                if (query === "a") {
-                    return items.slice(0, 1);
-                }
+    it.each(["throw", "reject"])("drops options immediately and handles search failure (%s)", async (failure) => {
+        vi.useFakeTimers();
+        const select = vi.fn();
+        const search = (query: string) => {
+            if (query === "a") {
+                return items.slice(0, 1);
+            }
 
-                if (failure === "throw") {
-                    throw new Error("offline");
-                }
+            if (failure === "throw") {
+                throw new Error("offline");
+            }
 
-                return Promise.reject(new Error("offline"));
-            };
+            return Promise.reject(new Error("offline"));
+        };
 
-            render(<AutoComplete onSearch={search} onSelect={select} debounce={1000} />);
-            const input = screen.getByRole("combobox");
-            fireEvent.change(input, { target: { value: "a" } });
-            await advance(1000);
-            expect(screen.getByRole("option").textContent).toBe("Alpha");
-            fireEvent.change(input, { target: { value: "al" } });
-            expect(screen.queryByRole("option")).toBeNull();
-            fireEvent.keyDown(input, { key: "ArrowDown" });
-            fireEvent.keyDown(input, { key: "Enter" });
-            expect(select).not.toHaveBeenCalled();
-            await advance(1000);
-            expect(screen.queryByRole("option")).toBeNull();
-            fireEvent.blur(input);
-            expect(select).not.toHaveBeenCalled();
-            expect(fieldValue()).toBe("al");
-        });
-    }
+        render(<AutoComplete onSearch={search} onSelect={select} debounce={1000} />);
+        const input = screen.getByRole("combobox");
+        fireEvent.change(input, { target: { value: "a" } });
+        await advance(1000);
+        expect(screen.getByRole("option").textContent).toBe("Alpha");
+        fireEvent.change(input, { target: { value: "al" } });
+        expect(screen.queryByRole("option")).toBeNull();
+        fireEvent.keyDown(input, { key: "ArrowDown" });
+        fireEvent.keyDown(input, { key: "Enter" });
+        expect(select).not.toHaveBeenCalled();
+        await advance(1000);
+        expect(screen.queryByRole("option")).toBeNull();
+        fireEvent.blur(input);
+        expect(select).not.toHaveBeenCalled();
+        expect(fieldValue()).toBe("al");
+    });
 });
 
-it("accepts a return to the composed text after a different edit", () => {
-    render(<AutoComplete onSearch={() => items} />);
-    const input = screen.getByRole("combobox");
-    act(() => input.focus());
-    fireEvent.compositionStart(input);
-    fireEvent.compositionEnd(input, { target: { value: "a" } });
-    fireEvent.change(input, { target: { value: "ab" } });
-    fireEvent.change(input, { target: { value: "a" } });
-    expect(fieldValue()).toBe("a");
-});
+describe("AutoComplete (controlled edits and pending searches)", () => {
+    it("accepts a return to the composed text after a different edit", () => {
+        render(<AutoComplete onSearch={() => items} />);
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        fireEvent.compositionStart(input);
+        fireEvent.compositionEnd(input, { target: { value: "a" } });
+        fireEvent.change(input, { target: { value: "ab" } });
+        fireEvent.change(input, { target: { value: "a" } });
+        expect(fieldValue()).toBe("a");
+    });
 
-it("does not start a second search on a click during debounce", async () => {
-    vi.useFakeTimers();
-    const onSearch = vi.fn(() => items);
-    render(<AutoComplete onSearch={onSearch} debounce={1000} />);
-    const input = screen.getByRole("combobox");
+    it("does not start a second search on a click during debounce", async () => {
+        vi.useFakeTimers();
+        const onSearch = vi.fn(() => items);
+        render(<AutoComplete onSearch={onSearch} debounce={1000} />);
+        const input = screen.getByRole("combobox");
 
-    fireEvent.change(input, { target: { value: "al" } });
-    act(() => input.focus());
-    expect(document.activeElement).toBe(input);
-    fireEvent.click(input);
-    await settle();
-    expect(onSearch).not.toHaveBeenCalled();
-    await advance(1000);
-    expect(onSearch).toHaveBeenCalledExactlyOnceWith("al");
-});
+        fireEvent.change(input, { target: { value: "al" } });
+        act(() => input.focus());
+        expect(document.activeElement).toBe(input);
+        fireEvent.click(input);
+        await settle();
+        expect(onSearch).not.toHaveBeenCalled();
+        await advance(1000);
+        expect(onSearch).toHaveBeenCalledExactlyOnceWith("al");
+    });
 
-it("cancels a pending search on an outside click without blur", async () => {
-    vi.useFakeTimers();
-    render(<AutoComplete items={items} />);
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "al" } });
-    fireEvent.click(document.body);
-    await advance(300);
-    expect(screen.queryByRole("listbox")).toBeNull();
-});
+    it("cancels a pending search on an outside click without blur", async () => {
+        vi.useFakeTimers();
+        render(<AutoComplete items={items} />);
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "al" } });
+        fireEvent.click(document.body);
+        await advance(300);
+        expect(screen.queryByRole("listbox")).toBeNull();
+    });
 
-it("validates a new controlled value after an earlier selection", () => {
-    const onSelect = vi.fn();
-    const { rerender } = render(<AutoComplete clearable items={items} value="Alpha" onSelect={onSelect} />);
-    const input = screen.getByRole("combobox");
+    it("validates a new controlled value after an earlier selection", () => {
+        const onSelect = vi.fn();
+        const { rerender } = render(<AutoComplete clearable items={items} value="Alpha" onSelect={onSelect} />);
+        const input = screen.getByRole("combobox");
 
-    fireEvent.blur(input);
-    expect(onSelect).toHaveBeenLastCalledWith(items[0]);
-    expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
+        fireEvent.blur(input);
+        expect(onSelect).toHaveBeenLastCalledWith(items[0]);
+        expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
 
-    rerender(<AutoComplete clearable items={items} value="unknown" onSelect={onSelect} />);
-    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
-    fireEvent.blur(input);
-    expect(onSelect).toHaveBeenLastCalledWith(undefined);
-    expect(input.getAttribute("aria-invalid")).toBe("true");
+        rerender(<AutoComplete clearable items={items} value="unknown" onSelect={onSelect} />);
+        expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+        fireEvent.blur(input);
+        expect(onSelect).toHaveBeenLastCalledWith(undefined);
+        expect(input.getAttribute("aria-invalid")).toBe("true");
+    });
 });

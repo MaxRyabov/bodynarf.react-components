@@ -26,6 +26,16 @@
             "version": "2.0.0",
             "changes": [
                 {
+                    "component": "Stepper",
+                    "type": "fix",
+                    "description": "Rendering a long step list now finds the current step once and uses each step's position to determine its status, avoiding repeated scans of the list."
+                },
+                {
+                    "component": "AutoComplete",
+                    "type": "fix",
+                    "description": "Clearing a selection from the keyboard returns focus to the input. Cancelling IME composition restores the previous list, and a later paste of the same text is accepted. Refocusing reuses empty search results until the query or search source changes."
+                },
+                {
                     "component": "AutoComplete",
                     "type": "fix",
                     "description": "Making the field read-only or disabled closes suggestions and discards pending searches without changing the value on blur. Focus and clicks no longer request remote matches while isSearching is true. The clear button stays hidden during IME edits."

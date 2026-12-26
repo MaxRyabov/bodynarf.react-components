@@ -217,7 +217,10 @@ export const useAutoComplete = ({
     const inputValue = useMemo(() => shownValue ?? "", [shownValue]);
     const selectedItem = useMemo(() => (selection?.item.label === inputValue ? selection.item : undefined), [selection, inputValue]);
     const isInternalSearching = useMemo(() => pending === inputValue, [pending, inputValue]);
-    const isOpen = useMemo(() => open && results?.query === inputValue, [open, results, inputValue]);
+    const isOpen = useMemo(
+        () => open && compositionText === undefined && results?.query === inputValue,
+        [open, compositionText, results, inputValue]
+    );
     // Only the displayed list is truncated. Blur must distinguish a unique match from a hidden second one.
     const matches = useMemo(() => {
         if (results?.query !== inputValue) return undefined;
@@ -263,7 +266,7 @@ export const useAutoComplete = ({
 
             if (composingRef.current || composing) {
                 // A composition may already be in progress when this field starts receiving events.
-                if (!composingRef.current) resetDropdown();
+                if (!composingRef.current) cancelSearch();
                 // Keep the draft visible without publishing or searching individual syllables.
                 setCompositionText(e.target.value);
                 return;
@@ -279,13 +282,15 @@ export const useAutoComplete = ({
 
             applyQuery(e.target.value);
         },
-        [applyQuery, resetDropdown]
+        [applyQuery, cancelSearch]
     );
 
     const handleCompositionStart = useCallback(() => {
         composingRef.current = true;
-        resetDropdown();
-    }, [resetDropdown]);
+        // Hide the current results until commit. Cancelling the draft can restore the same list.
+        setCompositionText(inputValue);
+        cancelSearch();
+    }, [inputValue, cancelSearch]);
 
     const handleCompositionEnd = useCallback(
         (e: CompositionEvent<HTMLInputElement>) => {
@@ -293,7 +298,11 @@ export const useAutoComplete = ({
             setCompositionText(undefined);
 
             const text = e.currentTarget.value;
+            // Only suppress the input event paired with this commit, never a later paste of the same text.
             composedQueryRef.current = text;
+            queueMicrotask(() => {
+                composedQueryRef.current = undefined;
+            });
 
             if (text === inputValue) return;
 
@@ -389,7 +398,7 @@ export const useAutoComplete = ({
                 return;
             }
 
-            if (suggestions.length > 0) {
+            if (matches !== undefined) {
                 setIsOpen(true);
 
                 return;
@@ -403,7 +412,7 @@ export const useAutoComplete = ({
             wantedQueryRef.current = inputValue;
             search(inputValue);
         },
-        [isOpen, isInternalSearching, inputValue, suggestions, search, searchRequest, selection, selectedItem, source, externalSearching]
+        [isOpen, isInternalSearching, inputValue, matches, search, searchRequest, selection, selectedItem, source, externalSearching]
     );
 
     const handleBlur = useCallback(() => {
@@ -502,7 +511,7 @@ export const useAutoComplete = ({
         inputValue: compositionText ?? inputValue,
         isOpen,
         isSearching,
-        isInvalid: invalidText === inputValue,
+        isInvalid: compositionText === undefined && invalidText === inputValue,
         activeIndex,
         suggestions,
         showClearButton,

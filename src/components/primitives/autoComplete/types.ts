@@ -18,7 +18,7 @@ export type AutoCompleteProps = BaseInputElementProps<string> &
         /**
          * Text of the field kept by the parent. When it is set, the field is controlled: the shown text
          * follows it and changes only when it does; edits are reported through `onValueChange`.
-         * Without it the text is kept inside the field from `defaultValue`.
+         * To accept edits, update `value` in `onValueChange`. Without `value`, the field manages its text from `defaultValue`.
          * Once controlled, the field stays controlled when this prop becomes `undefined` again:
          * it shows an empty text then, not `defaultValue`
          */
@@ -69,7 +69,8 @@ export type AutoCompleteProps = BaseInputElementProps<string> &
 
         /**
          * Searches for suggestions: called after the debounce when the user types, and at once
-         * when the field gets the focus with text in it and no suggestions yet.
+         * when the field gets focus with text and no cached result. Empty results are cached too.
+         * Change `searchKey` to invalidate results when the data changes.
          * Use this for async/server-side search.
          * Return value is set as the suggestion list.
          * Only the result of the latest call is shown: a response that comes when its text

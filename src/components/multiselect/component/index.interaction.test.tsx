@@ -223,37 +223,41 @@ describe("Multiselect (interaction)", () => {
         );
         expect(screen.getAllByText(/^(Alpha|Beta|Duplicate|missing)$/).map((chip) => chip.textContent)).toEqual(["Beta", "Alpha"]);
     });
-});
 
-it("clears the selection from the trigger icon without opening the list", async () => {
-    const user = userEvent.setup();
-    const onClear = vi.fn();
-    render(<Multiselect items={items.map((item) => ({ ...item, selected: true }))} label={LABEL} onClear={onClear} onChange={vi.fn()} />);
-    const clear = trigger().querySelector('[data-dropdown-action="clear"]');
-    if (!clear) {
-        throw new Error("Expected the selected multiselect trigger to contain a clear action");
-    }
-    const child = clear.appendChild(document.createElement("span"));
-    await user.click(child);
-    expect(onClear).toHaveBeenCalledTimes(1);
-    expect(trigger().getAttribute("aria-expanded")).toBe("false");
-    expect(trigger().querySelector('[data-dropdown-action="clear"]')).toBeNull();
-});
+    it("clears the selection from the trigger icon without opening the list", async () => {
+        const user = userEvent.setup();
+        const onClear = vi.fn();
+        render(
+            <Multiselect items={items.map((item) => ({ ...item, selected: true }))} label={LABEL} onClear={onClear} onChange={vi.fn()} />
+        );
+        const clear = trigger().querySelector('[data-dropdown-action="clear"]');
+        if (!clear) {
+            throw new Error("Expected the selected multiselect trigger to contain a clear action");
+        }
+        const child = clear.appendChild(document.createElement("span"));
+        await user.click(child);
+        expect(onClear).toHaveBeenCalledTimes(1);
+        expect(trigger().getAttribute("aria-expanded")).toBe("false");
+        expect(trigger().querySelector('[data-dropdown-action="clear"]')).toBeNull();
+    });
 
-it.each(["label", "belowLabel"] as const)("disables custom chip actions in the %s position", async (position) => {
-    const user = userEvent.setup();
-    const onClick = vi.fn();
-    const control = (disabled: boolean) => (
-        <Multiselect items={items} value={["1"]} disabled={disabled} onChange={vi.fn()} resultDisplayConfig={{ position, onClick }} />
-    );
-    const { rerender } = render(control(false));
+    it.each(["label", "belowLabel"] as const)("disables custom chip actions in the %s position", async (position) => {
+        const user = userEvent.setup();
+        const onClick = vi.fn();
+        const onChange = vi.fn();
+        const control = (disabled: boolean) => (
+            <Multiselect items={items} value={["1"]} disabled={disabled} onChange={onChange} resultDisplayConfig={{ position, onClick }} />
+        );
+        const { rerender } = render(control(false));
 
-    await user.click(screen.getByRole("button", { name: "Alpha" }));
-    expect(onClick).toHaveBeenCalledTimes(1);
+        await user.click(screen.getByRole("button", { name: "Alpha" }));
+        expect(onClick).toHaveBeenCalledTimes(1);
 
-    rerender(control(true));
-    expect(screen.queryByRole("button", { name: "Alpha" })).toBeNull();
-    await user.click(screen.getByText("Alpha"));
-    expect(screen.queryByRole("listbox")).toBeNull();
-    expect(onClick).toHaveBeenCalledTimes(1);
+        rerender(control(true));
+        expect(screen.queryByRole("button", { name: "Alpha" })).toBeNull();
+        await user.click(screen.getByText("Alpha"));
+        expect(onChange).not.toHaveBeenCalled();
+        expect(screen.queryByRole("listbox")).toBeNull();
+        expect(onClick).toHaveBeenCalledTimes(1);
+    });
 });

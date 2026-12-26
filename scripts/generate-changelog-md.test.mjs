@@ -36,7 +36,7 @@ const run = (t, input, previous = previousMarkdown) => {
         writeFileSync(target, previous);
         utimesSync(target, timestamp, timestamp);
     }
-    const result = spawnSync(process.execPath, [script], { encoding: "utf8", timeout: 15000 });
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8", timeout: 15000 });
     assert.ifError(result.error);
     assert.ok(existsSync(target), "The generator must preserve changelog.md");
     if (text === undefined) assert.equal(existsSync(source), false);
@@ -71,6 +71,21 @@ test("creates Markdown with LF and trims component and tag in both sections", (t
     assert.equal(result.markdown.split("- **Button** *(form)* — ").length - 1, 2);
 });
 
+test("rejects a null type entry", (t) => {
+    const result = run(t, { ...journal, types: [null] });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /changelog\.json: types\[0\] must be an object/);
+    assert.equal(result.rewritten, false);
+});
+
+test("rejects a multiline legend description before writing", (t) => {
+    const types = [{ ...journal.types[0], description: "What changed.\n# Heading" }];
+    const result = run(t, { ...journal, types });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /changelog\.json: .*description.*single line/);
+    assert.equal(result.rewritten, false);
+});
+
 test("rejects duplicate section titles", (t) => {
     const types = [...journal.types, { ...journal.types[0], type: "other", title: "Fixed " }];
     const result = run(t, { ...journal, types });
@@ -80,10 +95,10 @@ test("rejects duplicate section titles", (t) => {
 });
 
 test("uses trimmed titles in the legend, migration references and headings", (t) => {
-    const types = [{ ...journal.types[0], title: "  Fixed  " }];
+    const types = [{ ...journal.types[0], title: "  Fixed  ", description: "  What changed.  " }];
     const { status, stderr, markdown } = run(t, { ...journal, types });
     assert.equal(status, 0, stderr);
-    assert.ok(markdown.includes("**Fixed**"));
+    assert.ok(markdown.includes("**Fixed** — what changed."));
     assert.ok(markdown.includes("«Fixed»"));
     assert.ok(markdown.includes("### Fixed\r\n"));
 });
@@ -133,7 +148,12 @@ for (const [name, versions, error] of [
     ["non-string version", [{ ...version, version: ["2.0.0"] }], /not a version/],
     ["blank migration", [{ ...version, changes: [{ ...change, breakingDescription: "  " }] }], /empty "breakingDescription"/],
     ["migration without flag", [{ ...version, changes: [{ ...change, breaking: undefined }] }], /requires "breaking": true/],
-    ["empty versions", [], /versions/],
+    ["empty versions", [], /versions must contain at least one release/],
+    ["missing changes", [{ version: "2.0.0" }], /"v2\.0\.0\.changes" must be an array/],
+    ["non-string date", [{ ...version, date: 42 }], /not a YYYY-MM-DD day/],
+    ["non-string tag", [{ ...version, changes: [{ ...change, tag: 42 }] }], /tag must be a nonempty single line/],
+    ["non-string type", [{ ...version, changes: [{ ...change, type: 42 }] }], /type "42" is not one of fix/],
+    ["unknown type", [{ ...version, changes: [{ ...change, type: "other" }] }], /type "other" is not one of fix/],
     ["invalid calendar date", [{ ...version, date: "2026-02-29" }], /invalid date/],
     [
         "duplicate version",
@@ -160,6 +180,8 @@ for (const [name, versions, error] of [
     test(`rejects ${name} before writing`, (t) => {
         const { status, stderr, markdown } = run(t, { ...journal, versions });
         assert.equal(status, 1);
+        assert.match(stderr, /Error: .*changelog\.json:/);
+        assert.doesNotMatch(stderr, /(?:Type|Reference)Error:/);
         assert.match(stderr, error);
         assert.equal(markdown, previousMarkdown);
     });

@@ -29,6 +29,17 @@ describe("Stepper (server render)", () => {
         expect(statuses).toEqual(["completed", "current", "upcoming"]);
     });
 
+    it.each([
+        ["first", ["current", "upcoming", "upcoming"]],
+        ["third", ["completed", "completed", "current"]],
+        ["missing", ["upcoming", "upcoming", "upcoming"]]
+    ] as const)("resolves step positions when the current id is %s", (currentStep, expected) => {
+        const html = renderToString(<Stepper steps={steps} currentStep={currentStep} />);
+        const statuses = Array.from(html.matchAll(/bbr-stepper-step is-(completed|current|upcoming)/g), ([, status]) => status);
+        expect(statuses).toEqual(expected);
+        expect(html.includes('aria-current="step"')).toBe(currentStep !== "missing");
+    });
+
     it("reports the current step alone", () => {
         expect(render({}).match(/aria-current="step"/g)).toHaveLength(1);
     });

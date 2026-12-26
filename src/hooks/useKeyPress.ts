@@ -6,11 +6,13 @@ type HeldKey = {
     location: number;
 };
 
+const sidedModifiers = new Set(["Shift", "Control", "Alt", "Meta"]);
+
 // Location zero means the standard keyboard. Only sided modifiers can also report an unknown side.
 const sameLocation = (held: HeldKey, event: KeyboardEvent): boolean =>
     held.location === event.location ||
     held.location === -1 ||
-    ((held.location === 0 || event.location === 0) && ["Shift", "Control", "Alt", "Meta"].includes(held.key));
+    ((held.location === 0 || event.location === 0) && sidedModifiers.has(held.key));
 
 // Prefer physical identity. A browser may omit the code on one or both events.
 const releaseKey = (held: HeldKey[], event: KeyboardEvent): boolean => {
@@ -86,7 +88,7 @@ const createKeyboard = () => {
 };
 
 /**
- * Tracks whether a specific keyboard key is currently held down.
+ * Tracks a held key by its exact, case-sensitive `KeyboardEvent.key` at keydown.
  * Tracks keys pressed since mount. Losing focus or hiding the page releases them all until a new press, ignoring auto-repeat.
  *
  * @param targetKey - The `KeyboardEvent.key` value to watch (e.g. `"Enter"`, `"Shift"`)

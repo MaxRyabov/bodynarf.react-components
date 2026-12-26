@@ -12,10 +12,7 @@ import Icon from "../../icon";
 import type { StepItem, StepperProps, StepStatus } from "../types";
 
 /** Get step status based on current step */
-const getStepStatus = (steps: Array<StepItem>, currentStepId: string, stepId: string): StepStatus => {
-    const currentIndex = steps.findIndex((s) => s.id === currentStepId);
-    const stepIndex = steps.findIndex((s) => s.id === stepId);
-
+const getStepStatus = (currentIndex: number, stepIndex: number): StepStatus => {
     if (stepIndex < currentIndex) {
         return "completed";
     }
@@ -81,6 +78,7 @@ const Stepper: FC<StepperProps> = ({
         [clickable, onStepClick]
     );
 
+    const currentIndex = steps.findIndex((step) => step.id === currentStep);
     const dataAttributes = mapDataAttributes(data);
 
     return (
@@ -91,7 +89,7 @@ const Stepper: FC<StepperProps> = ({
             className={containerClassName}
         >
             {steps.map((step, index) => {
-                const status = getStepStatus(steps, currentStep, step.id);
+                const status = getStepStatus(currentIndex, index);
                 // Without `onStepClick` a step cannot act: it keeps no place in the Tab order
                 const isClickable = clickable && step.clickable !== false && !isNullish(onStepClick);
 

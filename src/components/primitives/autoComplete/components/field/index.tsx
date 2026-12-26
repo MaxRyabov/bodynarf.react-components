@@ -1,7 +1,8 @@
-import { type FocusEvent, forwardRef, useCallback } from "react";
+import { type FocusEvent, forwardRef, useCallback, useRef } from "react";
 
 import { getClassName, isNotNullish } from "@bodynarf/utils";
 
+import { useElementRef, useMergeRefs } from "@bbr/hooks";
 import { ElementSize, ValidationStatus } from "@bbr/types";
 import { getFieldAriaAttributes, getFieldHintId, getSizeClassName, getStyleClassName, mapDataAttributes } from "@bbr/utils";
 import Icon from "@bbr/components/icon";
@@ -68,11 +69,26 @@ const AutoCompleteField = forwardRef<HTMLInputElement, AutoCompleteFieldProps>(f
         selectItem
     } = useAutoComplete({ ...hookProps, interactive });
 
+    const inputRef = useElementRef<HTMLInputElement>();
+    const mergedRef = useMergeRefs([ref, inputRef]);
+    const clearing = useRef(false);
+
+    const handleClearClick = useCallback(() => {
+        // Restore keyboard focus before the button disappears, without searching for the old label.
+        clearing.current = true;
+        try {
+            inputRef.current?.focus();
+        } finally {
+            clearing.current = false;
+        }
+        handleClear();
+    }, [handleClear, inputRef]);
+
     const handleFocus = useCallback(
         (event: FocusEvent<HTMLInputElement>) => {
             onFocus?.(event);
 
-            if (interactive) {
+            if (interactive && !clearing.current) {
                 openDropdown(event);
             }
         },
@@ -111,9 +127,9 @@ const AutoCompleteField = forwardRef<HTMLInputElement, AutoCompleteFieldProps>(f
                 {...fieldAriaAttributes}
 
                 id={id}
-                ref={ref}
                 type="text"
                 title={title}
+                ref={mergedRef}
                 role="combobox"
                 name={name ?? id}
                 value={inputValue}
@@ -148,8 +164,8 @@ const AutoCompleteField = forwardRef<HTMLInputElement, AutoCompleteFieldProps>(f
                 <button
                     type="button"
                     title={clearTitle}
-                    onClick={handleClear}
                     aria-label={clearTitle}
+                    onClick={handleClearClick}
                     onPointerDown={(e) => e.preventDefault()}
                     className="icon is-right bbr-autocomplete__clear"
                 >

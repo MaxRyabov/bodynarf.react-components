@@ -26,6 +26,21 @@
             "version": "2.0.0",
             "changes": [
                 {
+                    "component": "Dropdown",
+                    "type": "fix",
+                    "description": "The non-searchable trigger fills the width of the field again and aligns with its menu. Compact dropdowns still fit their content."
+                },
+                {
+                    "component": "Slider",
+                    "type": "fix",
+                    "description": "A horizontal slider with showValue reserves space for the value bubble above or below the track so it no longer covers nearby text or the min/max labels."
+                },
+                {
+                    "component": "Stepper",
+                    "type": "fix",
+                    "description": "When panel steps do not fit in a narrow container, the row scrolls horizontally within the stepper instead of widening the page."
+                },
+                {
                     "component": "AutoComplete",
                     "type": "fix",
                     "description": "When IME input finishes after blur, the field validates local matches and clears a stale remote selection without starting a search. A delayed composition input event no longer reports the same edit twice."

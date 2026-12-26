@@ -349,6 +349,9 @@ What an application has to change when it updates to v2.0.0. Each item points at
 
 ### Fixed
 
+- **Dropdown** — The non-searchable trigger fills the width of the field again and aligns with its menu. Compact dropdowns still fit their content.
+- **Slider** — A horizontal slider with showValue reserves space for the value bubble above or below the track so it no longer covers nearby text or the min/max labels.
+- **Stepper** — When panel steps do not fit in a narrow container, the row scrolls horizontally within the stepper instead of widening the page.
 - **AutoComplete** — When IME input finishes after blur, the field validates local matches and clears a stale remote selection without starting a search. A delayed composition input event no longer reports the same edit twice.
 - **Stepper** — Rendering a long step list now finds the current step once and uses each step's position to determine its status, avoiding repeated scans of the list.
 - **AutoComplete** — Clearing a selection from the keyboard returns focus to the input. Cancelling IME composition restores the previous list, and a later paste of the same text is accepted. Refocusing reuses empty search results until the query or search source changes.

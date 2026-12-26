@@ -13,6 +13,11 @@
     &:not(.bbr-dropdown--compact) {
         display: block;
 
+        // A native button shrinks to its caption even when its container spans the field.
+        > button.bbr-dropdown__label {
+            width: 100%;
+        }
+
         & .dropdown-menu {
             min-width: 100%;
         }

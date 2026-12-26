@@ -82,6 +82,13 @@ $slider-output-radius: $radius !default;
     position: relative;
     width: 100%;
 
+    // Reserve a row for the value so it cannot cover adjacent labels or the min/max scale.
+    &:has(> .bbr-slider-output):not(.is-vertical) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0.75rem;
+    }
+
     &.is-vertical {
         width: auto;
         height: 100%;
@@ -89,8 +96,7 @@ $slider-output-radius: $radius !default;
 }
 
 .bbr-slider-output {
-    position: absolute;
-    bottom: 100%;
+    position: relative;
     display: inline-block;
     width: $slider-output-width;
     padding: 0.25rem 0.5rem;
@@ -114,7 +120,7 @@ $slider-output-radius: $radius !default;
 
     // Vertical mode - position to the right of slider
     &.is-vertical {
-        bottom: auto;
+        position: absolute;
         left: 1.25rem;
 
         &::after {
@@ -128,8 +134,7 @@ $slider-output-radius: $radius !default;
 
     // Bottom mode - position below the slider (horizontal only)
     &.is-bottom {
-        bottom: auto;
-        top: 100%;
+        order: 1;
 
         &::after {
             top: auto;

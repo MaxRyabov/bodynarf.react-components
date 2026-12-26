@@ -408,6 +408,18 @@ export const useAutoComplete = ({
             }
 
             if (!isOpen) {
+                // Escape retains only matches for the current text. Reopen without starting another search.
+                if (
+                    e.key === "ArrowDown" &&
+                    suggestions.length > 0 &&
+                    !e.nativeEvent.isComposing &&
+                    !composingRef.current &&
+                    compositionText === undefined
+                ) {
+                    e.preventDefault();
+                    setIsOpen(true);
+                    setActiveIndex(0);
+                }
                 return;
             }
 
@@ -434,7 +446,7 @@ export const useAutoComplete = ({
                 }
             }
         },
-        [isOpen, suggestions, activeIndex, selectItem, dismissDropdown]
+        [isOpen, suggestions, activeIndex, selectItem, dismissDropdown, compositionText]
     );
 
     const openDropdown = useCallback(

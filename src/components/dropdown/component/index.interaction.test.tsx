@@ -28,6 +28,26 @@ const openAndType = async (user: ReturnType<typeof userEvent.setup>, text: strin
 afterEach(cleanup);
 
 describe("Dropdown (interaction)", () => {
+    it("fits the compact menu on either side of the trigger and releases the limit in regular mode", async () => {
+        const control = (compact: boolean) => <Dropdown compact={compact} items={items} label={LABEL} onSelect={vi.fn()} />;
+        const { container, rerender } = render(control(true));
+        const root = container.querySelector<HTMLElement>(".bbr-dropdown")!;
+        const menu = container.querySelector<HTMLElement>(".dropdown-menu")!;
+        const bounds = vi.spyOn(root, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 0, 120, 40));
+        vi.spyOn(menu, "offsetWidth", "get").mockReturnValue(666);
+        await userEvent.setup().click(screen.getByRole("button", { name: LABEL.caption }));
+        expect(menu.style.maxWidth).toBe(`${window.innerWidth - 16}px`);
+
+        bounds.mockReturnValue(new DOMRect(window.innerWidth - 136, 0, 120, 40));
+        window.dispatchEvent(new Event("resize"));
+        expect(menu.style.right).toBe("0px");
+        expect(menu.style.left).toBe("auto");
+        rerender(control(false));
+        expect(menu.style.maxWidth).toBe("");
+        expect(menu.style.right).toBe("");
+        expect(menu.style.left).toBe("");
+    });
+
     it("distinguishes an empty list from an unmatched query and honors the outside click setting", async () => {
         const user = userEvent.setup();
         const control = (options: SelectableItem[]) => (

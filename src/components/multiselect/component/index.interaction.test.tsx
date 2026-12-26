@@ -23,6 +23,19 @@ const checkbox = (name: string): HTMLInputElement => screen.getByRole<HTMLInputE
 afterEach(cleanup);
 
 describe("Multiselect (interaction)", () => {
+    it("keeps a compact searchable menu within the viewport and clears its width limit on close", async () => {
+        const user = userEvent.setup();
+        const { container } = render(<Multiselect compact searchable items={items} label={LABEL} onChange={vi.fn()} />);
+        const root = container.querySelector<HTMLElement>(".bbr-multiselect")!;
+        vi.spyOn(root, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 0, 120, 40));
+
+        await user.click(trigger());
+        const menu = container.querySelector<HTMLElement>(".dropdown-menu")!;
+        expect(menu.style.maxWidth).toBe(`${window.innerWidth - 16}px`);
+        await user.keyboard("{Escape}");
+        expect(menu.style.maxWidth).toBe("");
+    });
+
     it("keeps keyboard focus when the field id changes", async () => {
         const onChange = vi.fn();
         const control = (id: string) => <Multiselect id={id} items={items} label={LABEL} onChange={onChange} />;

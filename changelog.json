@@ -26,6 +26,16 @@
             "version": "2.0.0",
             "changes": [
                 {
+                    "component": "Dropdown",
+                    "type": "fix",
+                    "description": "Dropdown and Multiselect menus wrap long options. Compact menus open toward the available space at the edge of the viewport."
+                },
+                {
+                    "component": "AutoComplete",
+                    "type": "fix",
+                    "description": "After Escape, ArrowDown reopens suggestions for the current text and highlights the first option without repeating the search."
+                },
+                {
                     "component": "Multiselect",
                     "type": "fix",
                     "description": "The options scroll within the available menu height so reaching the last item keeps the search field visible."

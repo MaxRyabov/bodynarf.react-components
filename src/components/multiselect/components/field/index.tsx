@@ -3,7 +3,7 @@ import { type FC, type KeyboardEvent, type MouseEvent, forwardRef, useCallback, 
 import { getClassName, isNotNullish, isNullish, isNullOrEmpty } from "@bodynarf/utils";
 
 import { ElementSize } from "@bbr/types";
-import { getFieldAriaAttributes, getFieldHintId, getStyleClassName, mapDataAttributes, shouldOpenUpward } from "@bbr/utils";
+import { getFieldAriaAttributes, getFieldHintId, getStyleClassName, mapDataAttributes } from "@bbr/utils";
 import {
     type ElementRef,
     getTabStopIndex,
@@ -15,6 +15,7 @@ import {
     useMergeRefs
 } from "@bbr/hooks";
 import Search from "@bbr/components/search";
+import { watchDropdownPlacement } from "@bbr/internalComponent/watchDropdownPlacement";
 import { dropdownSelector } from "@bbr/internalComponent/dropdownSelector";
 import InternalHint from "@bbr/components/primitives/internal/hint";
 
@@ -261,13 +262,11 @@ const MultiselectField = forwardRef<HTMLElement, MultiselectFieldProps>(function
         [handleListNavigation, itemsById, onItemClick, closeList, triggerRef, menuRef]
     );
 
-    // The list is measured as soon as it is shown, before the frame is painted: its real height
-    // decides whether it opens upward
     useIsomorphicLayoutEffect(() => {
-        if (isListVisible && !isNullish(containerRef.current)) {
-            setIsOpenUp(shouldOpenUpward(containerRef.current, menuRef.current));
-        }
-    }, [isListVisible, containerRef, menuRef, items, listMaxHeight]);
+        if (!isListVisible || !containerRef.current || !menuRef.current) return undefined;
+
+        return watchDropdownPlacement(containerRef.current, menuRef.current, compact, setIsOpenUp);
+    }, [isListVisible, compact, containerRef, menuRef, items, listMaxHeight]);
 
     // Runs after the commit that shows the list: a hidden item cannot be focused
     useEffect(() => {

@@ -2,14 +2,7 @@ import { type KeyboardEvent, type MouseEvent, forwardRef, useCallback, useEffect
 
 import { getClassName, isNotNullish, isNullish, isNullOrEmpty } from "@bodynarf/utils";
 
-import {
-    getFieldAriaAttributes,
-    getFieldHintId,
-    getElementColorClassName,
-    getStyleClassName,
-    mapDataAttributes,
-    shouldOpenUpward
-} from "@bbr/utils";
+import { getFieldAriaAttributes, getFieldHintId, getElementColorClassName, getStyleClassName, mapDataAttributes } from "@bbr/utils";
 import {
     getTabStopIndex,
     moveFocusByTabFrom,
@@ -19,6 +12,7 @@ import {
     useKeyboardNavigation,
     useMergeRefs
 } from "@bbr/hooks";
+import { watchDropdownPlacement } from "@bbr/internalComponent/watchDropdownPlacement";
 import { dropdownSelector } from "@bbr/internalComponent/dropdownSelector";
 import InternalHint from "@bbr/internalComponent/hint";
 
@@ -278,13 +272,11 @@ const DropdownField = forwardRef<HTMLElement, DropdownFieldProps>(function Dropd
         [handleListNavigation, filteredItems, onItemClick, closeList, triggerRef, menuRef, searchable, searchValue, onSearchChange]
     );
 
-    // The list is measured as soon as it is shown, before the frame is painted: its real height
-    // decides whether it opens upward
     useIsomorphicLayoutEffect(() => {
-        if (isListVisible && !isNullish(containerRef.current)) {
-            setIsOpenUp(shouldOpenUpward(containerRef.current, menuRef.current));
-        }
-    }, [isListVisible, containerRef, menuRef, filteredItems, listMaxHeight]);
+        if (!isListVisible || !containerRef.current || !menuRef.current) return undefined;
+
+        return watchDropdownPlacement(containerRef.current, menuRef.current, compact, setIsOpenUp);
+    }, [isListVisible, compact, containerRef, menuRef, filteredItems, listMaxHeight]);
 
     // Runs after the commit that shows the list: a hidden item cannot be focused
     useEffect(() => {

@@ -776,6 +776,63 @@ describe("AutoComplete (interaction)", () => {
         expect(screen.queryByRole("listbox")).toBeNull();
     });
 
+    it("reopens dismissed matches at the first option on ArrowDown and accepts it with Enter", async () => {
+        const user = userEvent.setup();
+        const onSelect = vi.fn();
+        render(<AutoComplete items={items} defaultValue="Al" onSelect={onSelect} />);
+        const input = screen.getByRole("combobox");
+        await user.click(input);
+        await user.keyboard("{End}{Escape}");
+        expect(activeOptionId()).toBeNull();
+        expect(screen.queryByRole("listbox")).toBeNull();
+
+        await user.keyboard("{ArrowDown}");
+        expect(input.getAttribute("aria-expanded")).toBe("true");
+        expect(activeOptionId()).toBe(screen.getByRole("option", { name: "Alpha" }).id);
+        expect(document.activeElement).toBe(input);
+        expect(fieldValue()).toBe("Al");
+        expect(onSelect).not.toHaveBeenCalled();
+
+        await user.keyboard("{Enter}");
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(items[0]);
+        expect(fieldValue()).toBe("Alpha");
+    });
+
+    it("reuses only current search results when reopening with ArrowDown", async () => {
+        const user = userEvent.setup();
+        const onSearch = vi.fn(() => items);
+        const control = (value: string) => <AutoComplete value={value} onSearch={onSearch} />;
+        const { rerender } = render(control("a"));
+        const input = screen.getByRole("combobox");
+        await user.tab();
+        await screen.findByRole("listbox");
+        await user.keyboard("{Escape}{ArrowDown}");
+        expect(selectedOptions()).toEqual(["Alpha"]);
+        expect(onSearch).toHaveBeenCalledTimes(1);
+
+        await user.keyboard("{Escape}");
+        rerender(control("other"));
+        await user.keyboard("{ArrowDown}");
+        expect(input.getAttribute("aria-expanded")).toBe("false");
+        expect(onSearch).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves ArrowDown to the IME and keeps dismissed empty results closed", () => {
+        const { rerender } = render(<AutoComplete defaultValue="Al" items={items} />);
+        const input = screen.getByRole("combobox");
+        fireEvent.focus(input);
+        fireEvent.keyDown(input, { key: "Escape" });
+        expect(fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true })).toBe(true);
+        fireEvent.compositionStart(input);
+        expect(fireEvent.keyDown(input, { key: "ArrowDown" })).toBe(true);
+        fireEvent.compositionEnd(input);
+        expect(screen.queryByRole("listbox")).toBeNull();
+
+        rerender(<AutoComplete defaultValue="Al" items={[]} />);
+        expect(fireEvent.keyDown(input, { key: "ArrowDown" })).toBe(true);
+        expect(screen.queryByRole("listbox")).toBeNull();
+    });
+
     it("closes the list with Escape and keeps the typed text", async () => {
         const user = userEvent.setup();
         const onSelect = vi.fn();

@@ -31,6 +31,16 @@ it("keeps the Multiselect search above the scrolling list inside the menu height
     expect(css).toMatch(/\.dropdown-content > ul \{[^}]*min-height: 0;[^}]*overflow: auto;/);
 });
 
+it("lets compact menus grow past the trigger and wrap long labels at the available width", () => {
+    const css = styles("dropdown");
+    const menu = css.split(".bbr-dropdown > .dropdown-menu {")[1]?.split("}")[0];
+    expect(menu).toContain("min-width: 100%;");
+    expect(menu).toContain("overflow-wrap: anywhere;");
+    const compact = css.split(".bbr-dropdown--compact > .dropdown-menu {")[1]?.split("}")[0];
+    expect(compact).toContain("width: max-content;");
+    expect(compact).not.toContain("min-width: max-content;");
+});
+
 it("pairs selected dropdown backgrounds with readable foregrounds for the default theme", () => {
     const css = styles("dropdown");
     for (const name of ["primary", "link", "info", "success", "warning", "danger"]) {

@@ -349,6 +349,8 @@ What an application has to change when it updates to v2.0.0. Each item points at
 
 ### Fixed
 
+- **Dropdown** — Dropdown and Multiselect menus wrap long options. Compact menus open toward the available space at the edge of the viewport.
+- **AutoComplete** — After Escape, ArrowDown reopens suggestions for the current text and highlights the first option without repeating the search.
 - **Multiselect** — The options scroll within the available menu height so reaching the last item keeps the search field visible.
 - **Dropdown** — Selected options use contrasting text on all six default accent backgrounds. Only the menu's own content scrolls.
 - **Slider** — The vertical thumb stays centered on the track at every size. The track, thumb and value bubble now follow the --bbr-radius theme token.

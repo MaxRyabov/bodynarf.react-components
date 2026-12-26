@@ -47,7 +47,7 @@ $stepper-title-upcoming-color: $grey !default;
 
 $stepper-description-color: $grey !default;
 
-// Light/dark shades for panel variant steps (Bulma 0.9.4 fallback values)
+// Theme tokens for the light and dark shades of panel steps
 $panel-colors: (
     "primary": (var(--bbr-primary-light), var(--bbr-primary-dark)),
     "link": (var(--bbr-link-light), var(--bbr-link-dark)),
@@ -329,31 +329,29 @@ $panel-colors: (
             left: calc($stepper-marker-size / 2 - $stepper-connector-thickness / 2);
             top: $stepper-marker-size;
             width: $stepper-connector-thickness;
-            height: calc(100% - $stepper-marker-size + 0.5rem);
+            height: auto;
+            bottom: -0.5rem;
             right: auto;
 
-            // The arrow head hangs below the connector and is drawn by `::before`
+            // Leave room for the 6px arrowhead and the next marker's 4px halo at every size.
             &.has-arrow {
-                height: calc(100% - $stepper-marker-size);
+                bottom: 10px;
             }
         }
 
         &.is-small .bbr-stepper-connector {
             left: calc($stepper-marker-size-small / 2 - $stepper-connector-thickness / 2);
             top: $stepper-marker-size-small;
-            height: calc(100% - $stepper-marker-size-small + 0.5rem);
         }
 
         &.is-medium .bbr-stepper-connector {
             left: calc($stepper-marker-size-medium / 2 - $stepper-connector-thickness / 2);
             top: $stepper-marker-size-medium;
-            height: calc(100% - $stepper-marker-size-medium + 0.5rem);
         }
 
         &.is-large .bbr-stepper-connector {
             left: calc($stepper-marker-size-large / 2 - $stepper-connector-thickness / 2);
             top: $stepper-marker-size-large;
-            height: calc(100% - $stepper-marker-size-large + 0.5rem);
         }
     }
 

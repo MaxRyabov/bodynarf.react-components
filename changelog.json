@@ -26,6 +26,31 @@
             "version": "2.0.0",
             "changes": [
                 {
+                    "component": "Multiselect",
+                    "type": "fix",
+                    "description": "The options scroll within the available menu height so reaching the last item keeps the search field visible."
+                },
+                {
+                    "component": "Dropdown",
+                    "type": "fix",
+                    "description": "Selected options use contrasting text on all six default accent backgrounds. Only the menu's own content scrolls."
+                },
+                {
+                    "component": "Slider",
+                    "type": "fix",
+                    "description": "The vertical thumb stays centered on the track at every size. The track, thumb and value bubble now follow the --bbr-radius theme token."
+                },
+                {
+                    "component": "Stepper",
+                    "type": "fix",
+                    "description": "Vertical arrows end before the next marker at every size, including when a step has a description."
+                },
+                {
+                    "component": "AutoComplete",
+                    "type": "fix",
+                    "description": "Clicking an IME draft does not trigger a search even if compositionstart was missed. Cancelling a draft resumes an interrupted search while the field is still focused, without publishing another value."
+                },
+                {
                     "component": "Dropdown",
                     "type": "fix",
                     "description": "The non-searchable trigger fills the width of the field again and aligns with its menu. Compact dropdowns still fit their content."

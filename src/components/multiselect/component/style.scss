@@ -1,9 +1,12 @@
 .bbr-multiselect {
-    .dropdown-content {
+    > .dropdown-menu > .dropdown-content {
+        // The menu height includes search and padding. Only the options should scroll.
+        display: flex;
+        flex-direction: column;
         overflow: hidden;
 
-        ul {
-            max-height: 13.5rem;
+        > ul {
+            min-height: 0;
             overflow: auto;
 
             li.bbr-dropdown-item {

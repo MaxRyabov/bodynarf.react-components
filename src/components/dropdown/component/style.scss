@@ -23,7 +23,8 @@
         }
     }
 
-    & .dropdown-content {
+    // Keep specificity low so Multiselect can scroll its inner list independently.
+    > :where(.dropdown-menu) > .dropdown-content {
         overflow: auto;
     }
 
@@ -89,7 +90,7 @@
 
         &.is-active {
             background-color: var(--bbr-link);
-            color: var(--bbr-white);
+            color: var(--bbr-link-invert);
         }
 
         &:focus-visible {
@@ -123,6 +124,13 @@
 
             .bbr-dropdown-item.is-active {
                 background-color: $color;
+
+                // The default info and danger inverse colors are too light for small option text.
+                @if $name == "info" or $name == "danger" {
+                    color: var(--bbr-black);
+                } @else {
+                    color: var(--bbr-#{$name}-invert);
+                }
             }
         }
     }

@@ -395,6 +395,54 @@ describe("AutoComplete (interaction)", () => {
         expect(search).toHaveBeenCalledExactlyOnceWith("Al");
     });
 
+    it("does not reopen a search on a draft click when compositionstart was missed", async () => {
+        vi.useFakeTimers();
+        const onSearch = vi.fn(() => items);
+        render(<AutoComplete onSearch={onSearch} />);
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: "Al" } });
+        fireEvent.input(input, { isComposing: true, target: { value: "Alに" } });
+        fireEvent.click(input);
+        await advance(300);
+        expect(onSearch).not.toHaveBeenCalled();
+    });
+
+    it.each([0, 300])("resumes an interrupted search when the draft is cancelled after %i ms", async (delay) => {
+        vi.useFakeTimers();
+        const onSearch = vi.fn(() => Promise.resolve(items));
+        if (delay) onSearch.mockImplementationOnce(() => new Promise<AutoCompleteItem[]>(() => {}));
+        const onValueChange = vi.fn();
+        render(<AutoComplete onSearch={onSearch} onValueChange={onValueChange} />);
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: "Al" } });
+        await advance(delay);
+        fireEvent.compositionStart(input);
+        fireEvent.input(input, { isComposing: true, target: { value: "Alに" } });
+        fireEvent.compositionEnd(input, { target: { value: "Al" } });
+        await advance(300);
+        expect(onSearch).toHaveBeenCalledTimes(delay ? 2 : 1);
+        expect(onSearch).toHaveBeenLastCalledWith("Al");
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith("Al");
+        expect(options()).toEqual(["Alpha", "Alps", "Beta"]);
+    });
+
+    it("does not revive the interrupted search after blur and refocus during composition", async () => {
+        vi.useFakeTimers();
+        const onSearch = vi.fn(() => items);
+        render(<AutoComplete onSearch={onSearch} />);
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: "Al" } });
+        fireEvent.compositionStart(input);
+        act(() => input.blur());
+        act(() => input.focus());
+        fireEvent.compositionEnd(input, { target: { value: "Al" } });
+        await advance(300);
+        expect(onSearch).not.toHaveBeenCalled();
+    });
+
     it.each([true, false])("keeps the IME draft and only searches committed text (compositionstart: %s)", async (started) => {
         vi.useFakeTimers();
         const onSearch = vi.fn(() => []);

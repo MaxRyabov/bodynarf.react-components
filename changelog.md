@@ -349,6 +349,11 @@ What an application has to change when it updates to v2.0.0. Each item points at
 
 ### Fixed
 
+- **Multiselect** — The options scroll within the available menu height so reaching the last item keeps the search field visible.
+- **Dropdown** — Selected options use contrasting text on all six default accent backgrounds. Only the menu's own content scrolls.
+- **Slider** — The vertical thumb stays centered on the track at every size. The track, thumb and value bubble now follow the --bbr-radius theme token.
+- **Stepper** — Vertical arrows end before the next marker at every size, including when a step has a description.
+- **AutoComplete** — Clicking an IME draft does not trigger a search even if compositionstart was missed. Cancelling a draft resumes an interrupted search while the field is still focused, without publishing another value.
 - **Dropdown** — The non-searchable trigger fills the width of the field again and aligns with its menu. Compact dropdowns still fit their content.
 - **Slider** — A horizontal slider with showValue reserves space for the value bubble above or below the track so it no longer covers nearby text or the min/max labels.
 - **Stepper** — When panel steps do not fit in a narrow container, the row scrolls horizontally within the stepper instead of widening the page.

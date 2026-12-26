@@ -150,6 +150,8 @@ export const useAutoComplete = ({
      */
     const wantedQueryRef = useRef("");
 
+    const interruptedQueryRef = useRef<string | undefined>(undefined);
+
     /** Number of the latest started search; a response to any other search is outdated */
     const searchNumber = useRef(0);
 
@@ -163,6 +165,7 @@ export const useAutoComplete = ({
         () => () => {
             searchNumber.current += 1;
             wantedQueryRef.current = "";
+            interruptedQueryRef.current = undefined;
         },
         [source, interactive]
     );
@@ -171,6 +174,7 @@ export const useAutoComplete = ({
     const cancelSearch = useCallback(() => {
         searchNumber.current += 1;
         wantedQueryRef.current = "";
+        interruptedQueryRef.current = undefined;
         setPending(undefined);
         setSearchRequest(null);
     }, []);
@@ -279,6 +283,12 @@ export const useAutoComplete = ({
         [setValue, onSelect, resetDropdown]
     );
 
+    // Only resume work that the draft interrupted. Cached results and dismissed lists need no request.
+    const pauseSearch = useCallback(() => {
+        cancelSearch();
+        interruptedQueryRef.current = searchRequest?.query ?? pending;
+    }, [cancelSearch, searchRequest, pending]);
+
     const handleInputChange = useCallback(
         (e: ChangeEvent<HTMLInputElement>) => {
             const native = e.nativeEvent;
@@ -286,7 +296,7 @@ export const useAutoComplete = ({
 
             if (composingRef.current || composing) {
                 // A composition may already be in progress when this field starts receiving events.
-                if (!composingRef.current) cancelSearch();
+                if (!composingRef.current && compositionText === undefined) pauseSearch();
                 // Keep the draft visible without publishing or searching individual syllables.
                 setCompositionText(e.target.value);
                 return;
@@ -303,7 +313,7 @@ export const useAutoComplete = ({
 
             applyQuery(e.target.value);
         },
-        [applyQuery, cancelSearch]
+        [applyQuery, compositionText, pauseSearch]
     );
 
     const handleCompositionStart = useCallback(() => {
@@ -311,8 +321,8 @@ export const useAutoComplete = ({
         composedQueryRef.current = undefined;
         // Hide the current results until commit. Cancelling the draft can restore the same list.
         setCompositionText(inputValue);
-        cancelSearch();
-    }, [inputValue, cancelSearch]);
+        pauseSearch();
+    }, [inputValue, pauseSearch]);
 
     const selectItem = useCallback(
         (item: AutoCompleteItem) => {
@@ -340,7 +350,15 @@ export const useAutoComplete = ({
                 commit.immediate = false;
             });
 
-            if (text === inputValue) return;
+            const interrupted = interruptedQueryRef.current;
+            interruptedQueryRef.current = undefined;
+            if (text === inputValue) {
+                if (text === interrupted && document.activeElement === e.currentTarget) {
+                    wantedQueryRef.current = text;
+                    setSearchRequest({ query: text });
+                }
+                return;
+            }
             if (document.activeElement === e.currentTarget) {
                 applyQuery(text);
                 return;
@@ -426,7 +444,7 @@ export const useAutoComplete = ({
                 setSelection(undefined);
             }
 
-            if (composingRef.current || isOpen || isInternalSearching || !isNotNullOrEmpty(inputValue)) {
+            if (composingRef.current || compositionText !== undefined || isOpen || isInternalSearching || !isNotNullOrEmpty(inputValue)) {
                 return;
             }
 
@@ -444,7 +462,19 @@ export const useAutoComplete = ({
             wantedQueryRef.current = inputValue;
             search(inputValue);
         },
-        [isOpen, isInternalSearching, inputValue, matches, search, searchRequest, selection, selectedItem, source, externalSearching]
+        [
+            compositionText,
+            isOpen,
+            isInternalSearching,
+            inputValue,
+            matches,
+            search,
+            searchRequest,
+            selection,
+            selectedItem,
+            source,
+            externalSearching
+        ]
     );
 
     const handleBlur = useCallback(() => {

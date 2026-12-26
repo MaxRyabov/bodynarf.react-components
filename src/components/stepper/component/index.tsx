@@ -1,4 +1,4 @@
-import { type FC, type HTMLAttributes, useCallback, useMemo } from "react";
+import { type FC, useMemo } from "react";
 
 import { getClassName, isNullish } from "@bodynarf/utils";
 
@@ -9,7 +9,10 @@ import "../../../styles/tokens.scss";
 import "./style.scss";
 
 import Icon from "../../icon";
-import type { StepItem, StepperProps, StepStatus } from "../types";
+import type { StepperProps, StepStatus } from "../types";
+
+// Steps contain nested blocks, so clickable ones use button semantics on a div.
+const clickableStepProps = getClickableElementProps<HTMLDivElement>();
 
 /** Get step status based on current step */
 const getStepStatus = (currentIndex: number, stepIndex: number): StepStatus => {
@@ -63,21 +66,6 @@ const Stepper: FC<StepperProps> = ({
         [className, size, style, color, vertical, showConnectors, animated, showArrows, variant]
     );
 
-    const handleStepClick = useCallback(
-        (step: StepItem, index: number) => {
-            if (!clickable || isNullish(onStepClick)) {
-                return;
-            }
-
-            const isStepClickable = step.clickable !== false;
-
-            if (isStepClickable) {
-                onStepClick(step, index);
-            }
-        },
-        [clickable, onStepClick]
-    );
-
     const currentIndex = steps.findIndex((step) => step.id === currentStep);
     const dataAttributes = mapDataAttributes(data);
 
@@ -93,24 +81,20 @@ const Stepper: FC<StepperProps> = ({
                 // Without `onStepClick` a step cannot act: it keeps no place in the Tab order
                 const isClickable = clickable && step.clickable !== false && !isNullish(onStepClick);
 
+                const action = isClickable ? clickableStepProps : undefined;
                 const stepClassName = getClassName(["bbr-stepper-step", `is-${status}`, isClickable ? "is-clickable" : ""]);
-
-                // A step is a block with nested blocks, so it cannot be a `<button>`
-                const { role, tabIndex, onKeyDown }: HTMLAttributes<HTMLDivElement> = isClickable
-                    ? getClickableElementProps<HTMLDivElement>()
-                    : {};
 
                 return (
                     <div
                         key={step.id}
 
-                        role={role}
-                        tabIndex={tabIndex}
-                        onKeyDown={onKeyDown}
+                        role={action?.role}
+                        tabIndex={action?.tabIndex}
+                        onKeyDown={action?.onKeyDown}
 
                         className={stepClassName}
-                        onClick={() => handleStepClick(step, index)}
                         aria-current={status === "current" ? "step" : undefined}
+                        onClick={isClickable ? () => onStepClick(step, index) : undefined}
                     >
                         <div className="bbr-stepper-marker">
                             {status === "completed" && !showNumbers ? (

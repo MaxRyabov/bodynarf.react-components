@@ -28,6 +28,28 @@ const openAndType = async (user: ReturnType<typeof userEvent.setup>, text: strin
 afterEach(cleanup);
 
 describe("Dropdown (interaction)", () => {
+    it("distinguishes an empty list from an unmatched query and honors the outside click setting", async () => {
+        const user = userEvent.setup();
+        const control = (options: SelectableItem[]) => (
+            <Dropdown
+                searchable
+                label={LABEL}
+                items={options}
+                noDataText="Empty list"
+                hideOnOuterClick={false}
+                noDataByQuery="No matches"
+            />
+        );
+        const { rerender } = render(control([]));
+        await user.click(field());
+        expect(screen.getByText("Empty list")).toBeTruthy();
+        rerender(control(items));
+        await user.keyboard("z");
+        await user.click(document.body);
+        expect(screen.getByText("No matches")).toBeTruthy();
+        expect(field().getAttribute("aria-expanded")).toBe("true");
+    });
+
     it("hides closed options and searches on typing after Tab", async () => {
         const user = userEvent.setup();
         render(<Dropdown searchable label={LABEL} items={items} />);

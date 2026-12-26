@@ -37,9 +37,10 @@ const checkRecords = (items, name) => {
 
 const isSingleLine = (text) => typeof text === "string" && text.trim() !== "" && !/[\r\n]/.test(text);
 
+const splitLines = (text) => text.split(/\r\n?|\n/);
+
 const breakingLines = (text) =>
-    text
-        .split(/\r?\n/)
+    splitLines(text)
         .map((line) => line.trim())
         .filter(Boolean);
 
@@ -54,6 +55,7 @@ check(versions.length > 0, "versions must contain at least one release");
 const types = data.types.map(({ type, title, description }) => {
     check(typeof type === "string" && /^\w+$/.test(type), `the reference of the types: "${type}" is not a name`);
     check(isSingleLine(title), `the title of type "${type}" must be a nonempty single line`);
+    check(title.trim().toUpperCase() !== "BREAKING CHANGES", "reserved section title: BREAKING CHANGES");
     check(isSingleLine(description), `the description of type "${type}" must be a nonempty single line`);
     return { type, title: title.trim(), description: description.trim() };
 });
@@ -143,7 +145,7 @@ const renderVersion = ({ version, date, changes }, index) => {
         lines.push(`### ${title}`, "");
 
         for (const change of items) {
-            const linesOfText = change.description.split(/\r?\n/);
+            const linesOfText = splitLines(change.description);
             const nonblank = (line) => line.trim() !== "";
             const [first, ...rest] = linesOfText.slice(linesOfText.findIndex(nonblank), linesOfText.findLastIndex(nonblank) + 1);
 
@@ -159,7 +161,7 @@ const renderVersion = ({ version, date, changes }, index) => {
 const sections = versions.flatMap(renderVersion);
 const changes = versions.flatMap(({ changes: items }) => items);
 
-const numbers = (version) => version.split(".").map(Number);
+const numbers = (version) => version.split(".").map(BigInt);
 
 for (let index = 1; index < versions.length; index++) {
     const previous = numbers(versions[index - 1].version);

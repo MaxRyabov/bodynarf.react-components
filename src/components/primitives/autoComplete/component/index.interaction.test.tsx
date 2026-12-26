@@ -63,6 +63,74 @@ describe("AutoComplete (interaction)", () => {
         expect(onSelect).toHaveBeenCalledWith(items[2]);
     });
 
+    it.each([
+        ["Gamma", "Gamma", undefined, true],
+        ["Be", "Beta", items[2], false],
+        ["", "", undefined, false]
+    ] as const)("validates a late IME commit of '%s' after leaving a selected item", (text, expected, choice, invalid) => {
+        const onSelect = vi.fn();
+        const onValueChange = vi.fn();
+        render(<AutoComplete items={items} defaultValue="Alpha" onSelect={onSelect} onValueChange={onValueChange} />);
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        act(() => input.blur());
+        expect(onSelect).toHaveBeenCalledWith(items[0]);
+        vi.clearAllMocks();
+        act(() => input.focus());
+        fireEvent.compositionStart(input);
+        act(() => input.blur());
+        fireEvent.compositionEnd(input, { target: { value: text } });
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(choice);
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith(expected);
+        expect(fieldValue()).toBe(expected);
+        expect(input.getAttribute("aria-invalid")).toBe(invalid ? "true" : null);
+        expect(screen.queryByRole("listbox")).toBeNull();
+    });
+
+    it("clears the remote choice after a late IME edit without searching or invalidating the text", async () => {
+        const onSelect = vi.fn();
+        const onSearch = vi.fn(() => items);
+        render(<AutoComplete defaultValue="Al" onSearch={onSearch} onSelect={onSelect} debounce={0} />);
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        await settle();
+        fireEvent.mouseDown(screen.getByRole("option", { name: "Alpha" }));
+        expect(onSelect).toHaveBeenCalledWith(items[0]);
+        vi.clearAllMocks();
+        vi.useFakeTimers();
+        fireEvent.compositionStart(input);
+        act(() => input.blur());
+        fireEvent.compositionEnd(input, { target: { value: "文" } });
+        await advance(0);
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(undefined);
+        expect(fieldValue()).toBe("文");
+        expect(input.hasAttribute("aria-invalid")).toBe(false);
+        expect(onSearch).not.toHaveBeenCalled();
+    });
+
+    it("does not submit the controlled IME commit again on a delayed composition input", async () => {
+        const onValueChange = vi.fn();
+        render(<AutoComplete value="" onValueChange={onValueChange} />);
+        const input = screen.getByRole("combobox");
+        act(() => input.focus());
+        fireEvent.compositionStart(input);
+        fireEvent.compositionEnd(input, { target: { value: "文" } });
+        await settle();
+        fireEvent.input(input, { inputType: "insertFromComposition", target: { value: "文" } });
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith("文");
+    });
+
+    it("searches only once when a click focuses the field and the provider fails immediately", async () => {
+        const user = userEvent.setup();
+        const onSearch = vi.fn().mockRejectedValue(new Error("offline"));
+        render(<AutoComplete defaultValue="Al" onSearch={onSearch} />);
+        const input = screen.getByRole("combobox");
+        await user.click(input);
+        expect(onSearch).toHaveBeenCalledExactlyOnceWith("Al");
+        await user.click(input);
+        expect(onSearch).toHaveBeenCalledTimes(2);
+    });
+
     it("accepts a later paste of the composed text after a controlled replacement", async () => {
         const onValueChange = vi.fn();
         const control = (value: string) => <AutoComplete value={value} onValueChange={onValueChange} />;

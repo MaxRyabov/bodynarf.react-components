@@ -1,4 +1,15 @@
-import { type ChangeEvent, type CompositionEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+    type ChangeEvent,
+    type CompositionEvent,
+    type FocusEvent,
+    type MouseEvent as ReactMouseEvent,
+    type KeyboardEvent,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState
+} from "react";
 
 import { isNotNullish, isNullish, isNotNullOrEmpty } from "@bodynarf/utils";
 
@@ -11,6 +22,8 @@ type SearchRequest = {
     /** Text to search for */
     query: string;
 };
+
+type OpenEvent = FocusEvent<HTMLInputElement> | ReactMouseEvent<HTMLInputElement>;
 
 /** Return type of {@link useAutoComplete} */
 export type UseAutoCompleteResult = {
@@ -57,7 +70,7 @@ export type UseAutoCompleteResult = {
     handleClear: () => void;
 
     /** Opens the dropdown on focus / click */
-    openDropdown: (event: { type: string }) => void;
+    openDropdown: (event: OpenEvent) => void;
 
     /** Confirms selection of a suggestion item */
     selectItem: (item: AutoCompleteItem) => void;
@@ -86,6 +99,13 @@ const filterStaticItems = (items: AutoCompleteItem[] | undefined, query: string)
     const lower = query.toLowerCase();
 
     return items?.filter((item) => item.label.toLowerCase().includes(lower)) ?? [];
+};
+
+const findBlurMatch = (candidates: AutoCompleteItem[], text: string, limit: number): AutoCompleteItem | undefined => {
+    const lower = text.toLowerCase();
+    const exact = candidates.find((item) => item.label.toLowerCase() === lower);
+    const only = limit > 0 && candidates.length === 1 ? candidates[0] : undefined;
+    return exact ?? (only?.label.toLowerCase().startsWith(lower) ? only : undefined);
 };
 
 /** Shared logic for AutoComplete variants */
@@ -232,7 +252,7 @@ export const useAutoComplete = ({
     /** A composition is in progress: the intermediate syllables are not searched for */
     const composingRef = useRef(false);
     /** Text of the last finished composition: the `input` event that follows `compositionend` in some browsers repeats it */
-    const composedQueryRef = useRef<string | undefined>(undefined);
+    const composedQueryRef = useRef<{ text: string; immediate: boolean } | undefined>(undefined);
 
     useIsomorphicLayoutEffect(() => {
         if (!interactive) {
@@ -276,7 +296,8 @@ export const useAutoComplete = ({
             const composed = composedQueryRef.current;
             composedQueryRef.current = undefined;
 
-            if (e.target.value === composed) {
+            const compositionInput = "inputType" in native && native.inputType === "insertFromComposition";
+            if (composed && e.target.value === composed.text && (composed.immediate || compositionInput)) {
                 return;
             }
 
@@ -287,36 +308,11 @@ export const useAutoComplete = ({
 
     const handleCompositionStart = useCallback(() => {
         composingRef.current = true;
+        composedQueryRef.current = undefined;
         // Hide the current results until commit. Cancelling the draft can restore the same list.
         setCompositionText(inputValue);
         cancelSearch();
     }, [inputValue, cancelSearch]);
-
-    const handleCompositionEnd = useCallback(
-        (e: CompositionEvent<HTMLInputElement>) => {
-            composingRef.current = false;
-            setCompositionText(undefined);
-
-            const text = e.currentTarget.value;
-            // Only suppress the input event paired with this commit, never a later paste of the same text.
-            composedQueryRef.current = text;
-            queueMicrotask(() => {
-                composedQueryRef.current = undefined;
-            });
-
-            if (text === inputValue) return;
-
-            // Some IMEs commit after blur. Keep the edit without opening a new search.
-            if (document.activeElement !== e.currentTarget) {
-                setValue(text);
-                setSelection(undefined);
-                return;
-            }
-
-            applyQuery(text);
-        },
-        [applyQuery, inputValue, setValue]
-    );
 
     const selectItem = useCallback(
         (item: AutoCompleteItem) => {
@@ -329,6 +325,42 @@ export const useAutoComplete = ({
             resetDropdown();
         },
         [selectedItem, inputValue, onSelect, setValue, resetDropdown]
+    );
+
+    const handleCompositionEnd = useCallback(
+        (e: CompositionEvent<HTMLInputElement>) => {
+            composingRef.current = false;
+            setCompositionText(undefined);
+
+            const text = e.currentTarget.value;
+            // Later tasks must explicitly identify a composition commit. A paste of the same text is a new edit.
+            const commit = { text, immediate: true };
+            composedQueryRef.current = commit;
+            queueMicrotask(() => {
+                commit.immediate = false;
+            });
+
+            if (text === inputValue) return;
+            if (document.activeElement === e.currentTarget) {
+                applyQuery(text);
+                return;
+            }
+
+            // Blur skipped the draft. Resolve static choices now, without starting a remote search.
+            const validate = source === null && isNotNullOrEmpty(text);
+            const match = validate ? findBlurMatch(filterStaticItems(staticItems, text), text, maxSuggestions) : undefined;
+            if (match) {
+                selectItem(match);
+                return;
+            }
+
+            resetDropdown();
+            setValue(text);
+            setSelection(undefined);
+            if (validate) setInvalidText(text);
+            if (validate || selection || !isNotNullOrEmpty(text)) onSelect?.(undefined);
+        },
+        [applyQuery, inputValue, setValue, source, staticItems, maxSuggestions, selectItem, resetDropdown, selection, onSelect]
     );
 
     const handleClear = useCallback(() => {
@@ -388,7 +420,7 @@ export const useAutoComplete = ({
     );
 
     const openDropdown = useCallback(
-        (event: { type: string }) => {
+        (event: OpenEvent) => {
             // A new visit ends the grace period for a controlled choice that was never applied.
             if (event.type === "focus" && selection && !selectedItem) {
                 setSelection(undefined);
@@ -431,10 +463,7 @@ export const useAutoComplete = ({
 
         // A static query can be resolved even if the debounce has not fired yet.
         const candidates = matches ?? filterStaticItems(staticItems, inputValue);
-        const lower = inputValue.toLowerCase();
-        const exact = candidates.find((item) => item.label.toLowerCase() === lower);
-        const only = maxSuggestions > 0 && candidates.length === 1 ? candidates[0] : undefined;
-        const match = exact ?? (only?.label.toLowerCase().startsWith(lower) ? only : undefined);
+        const match = findBlurMatch(candidates, inputValue, maxSuggestions);
 
         if (isNotNullish(match)) {
             selectItem(match);

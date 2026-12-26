@@ -26,6 +26,11 @@
             "version": "2.0.0",
             "changes": [
                 {
+                    "component": "AutoComplete",
+                    "type": "fix",
+                    "description": "When IME input finishes after blur, the field validates local matches and clears a stale remote selection without starting a search. A delayed composition input event no longer reports the same edit twice."
+                },
+                {
                     "component": "Stepper",
                     "type": "fix",
                     "description": "Rendering a long step list now finds the current step once and uses each step's position to determine its status, avoiding repeated scans of the list."

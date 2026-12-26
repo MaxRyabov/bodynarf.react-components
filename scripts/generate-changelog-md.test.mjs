@@ -36,12 +36,22 @@ const run = (t, input, previous = previousMarkdown) => {
         writeFileSync(target, previous);
         utimesSync(target, timestamp, timestamp);
     }
+    const previousTime = previous === null ? undefined : statSync(target).mtimeMs;
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8", timeout: 15000 });
     assert.ifError(result.error);
-    assert.ok(existsSync(target), "The generator must preserve changelog.md");
+    assert.ok(
+        existsSync(target),
+        previous === null ? "The generator must create changelog.md" : "The generator must preserve changelog.md"
+    );
     if (text === undefined) assert.equal(existsSync(source), false);
     else assert.equal(readFileSync(source, "utf8"), text);
-    return { ...result, markdown: readFileSync(target, "utf8"), rewritten: statSync(target).mtimeMs !== timestamp.getTime() };
+    const markdown = readFileSync(target, "utf8");
+    const rewritten = previousTime !== undefined && statSync(target).mtimeMs !== previousTime;
+    if (result.status !== 0 && previous !== null) {
+        assert.equal(rewritten, false);
+        assert.equal(markdown, previous);
+    }
+    return { ...result, markdown, rewritten };
 };
 
 for (const [name, input] of [
@@ -84,6 +94,31 @@ test("rejects a multiline legend description before writing", (t) => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /changelog\.json: .*description.*single line/);
     assert.equal(result.rewritten, false);
+});
+
+test("rejects a type title reserved for the migration section", (t) => {
+    const types = [{ ...journal.types[0], title: " Breaking Changes " }];
+    const result = run(t, { ...journal, types });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /reserved.*BREAKING CHANGES/);
+});
+
+test("normalizes bare carriage returns in descriptions and migration instructions", (t) => {
+    const changes = [{ ...change, description: "Updated.\rDetails.", breakingDescription: "Reason\rBEFORE: old\rAFTER: new" }];
+    const result = run(t, { ...journal, versions: [{ ...version, changes }] }, null);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.markdown, /\r/);
+    assert.ok(result.markdown.includes("Updated.\n  Details."));
+    assert.ok(result.markdown.includes("  - BEFORE: old\n  - AFTER: new"));
+});
+
+test("compares adjacent version numbers beyond safe integer precision", (t) => {
+    const versions = [
+        { ...version, version: "2.0.9007199254740993" },
+        { ...version, version: "2.0.9007199254740992", date: "2026-03-01" }
+    ];
+    const result = run(t, { ...journal, versions });
+    assert.equal(result.status, 0, result.stderr);
 });
 
 test("rejects duplicate section titles", (t) => {

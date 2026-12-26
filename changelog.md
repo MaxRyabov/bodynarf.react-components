@@ -349,6 +349,7 @@ What an application has to change when it updates to v2.0.0. Each item points at
 
 ### Fixed
 
+- **AutoComplete** — When IME input finishes after blur, the field validates local matches and clears a stale remote selection without starting a search. A delayed composition input event no longer reports the same edit twice.
 - **Stepper** — Rendering a long step list now finds the current step once and uses each step's position to determine its status, avoiding repeated scans of the list.
 - **AutoComplete** — Clearing a selection from the keyboard returns focus to the input. Cancelling IME composition restores the previous list, and a later paste of the same text is accepted. Refocusing reuses empty search results until the query or search source changes.
 - **AutoComplete** — Making the field read-only or disabled closes suggestions and discards pending searches without changing the value on blur. Focus and clicks no longer request remote matches while isSearching is true. The clear button stays hidden during IME edits.

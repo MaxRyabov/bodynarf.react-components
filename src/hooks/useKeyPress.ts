@@ -6,13 +6,15 @@ type HeldKey = {
     location: number;
 };
 
+const unknownLocation = -1;
+const standardLocation = 0;
 const sidedModifiers = new Set(["Shift", "Control", "Alt", "Meta"]);
 
 // Location zero means the standard keyboard. Only sided modifiers can also report an unknown side.
 const sameLocation = (held: HeldKey, event: KeyboardEvent): boolean =>
     held.location === event.location ||
-    held.location === -1 ||
-    ((held.location === 0 || event.location === 0) && sidedModifiers.has(held.key));
+    held.location === unknownLocation ||
+    ((held.location === standardLocation || event.location === standardLocation) && sidedModifiers.has(held.key));
 
 // Prefer physical identity. A browser may omit the code on one or both events.
 const releaseKey = (held: HeldKey[], event: KeyboardEvent): boolean => {
@@ -24,6 +26,7 @@ const releaseKey = (held: HeldKey[], event: KeyboardEvent): boolean => {
 
     const candidates = held.filter((entry) => (!entry.code || !event.code) && sameLocation(entry, event));
     const exact = candidates.filter(({ key }) => key === event.key);
+    // Shift can change the case between keydown and keyup when physical codes are missing.
     const matches = exact.length ? exact : candidates.filter(({ key }) => key.toLowerCase() === event.key.toLowerCase());
     const released = matches[0];
     if (!released) return false;
@@ -32,7 +35,7 @@ const releaseKey = (held: HeldKey[], event: KeyboardEvent): boolean => {
     // An anonymous release of one of two Shift keys leaves one Shift held, of unknown side.
     for (const other of matches.slice(1)) {
         other.code = "";
-        other.location = -1; // An unresolved release is distinct from a new keydown at location zero.
+        other.location = unknownLocation;
     }
     return true;
 };

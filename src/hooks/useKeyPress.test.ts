@@ -24,7 +24,9 @@ it.each([
 ])("handles a case change with codes '%s' and '%s'", (down, up) => {
     const { result } = renderHook(() => useKeyPress("a"));
     fireEvent.keyDown(window, { code: down, key: "a" });
+    expect(result.current).toBe(true);
     fireEvent.keyDown(window, { code: "ShiftLeft", key: "Shift" });
+    expect(result.current).toBe(true);
     fireEvent.keyUp(window, { code: up, key: "A" });
     expect(result.current).toBe(false);
 });
